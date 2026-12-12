@@ -16,6 +16,8 @@ public sealed partial class MainForm : Form
 
     private readonly Panel _header = new();
     private readonly Label _brand = new();
+    private readonly PictureBox _logoBox = new();
+    private readonly Label _liveBadge = new();
     private readonly VolumeSlider _masterSlider = new();
     private readonly NoFocusButton _stopAll = new();
     private readonly Label _banner = new();
@@ -65,6 +67,7 @@ public sealed partial class MainForm : Form
         Controls.Add(_header);
         BuildMenus();
         Controls.Add(_menu);
+        LoadLogo();
 
         _engine.OutputLost += OnOutputLost;
         _engine.PlaybackFailed += OnPlaybackFailed;
@@ -113,7 +116,21 @@ public sealed partial class MainForm : Form
         _stopAll.Cursor = Cursors.Hand;
         _stopAll.Click += (_, _) => StopAllCarts();
 
+        _logoBox.SizeMode = PictureBoxSizeMode.Zoom;
+        _logoBox.BackColor = Theme.Panel;
+        _logoBox.Visible = false;
+
+        _liveBadge.Text = "● LIVE";
+        _liveBadge.AutoSize = false;
+        _liveBadge.TextAlign = ContentAlignment.MiddleCenter;
+        _liveBadge.Font = Theme.Px(S(26));
+        _liveBadge.ForeColor = Color.White;
+        _liveBadge.BackColor = Theme.Danger;
+        _liveBadge.Visible = false;
+
         _header.Controls.Add(_brand);
+        _header.Controls.Add(_logoBox);
+        _header.Controls.Add(_liveBadge);
         _header.Controls.Add(_masterSlider);
         _header.Controls.Add(_stopAll);
         _header.Resize += (_, _) => LayoutHeader();
@@ -129,7 +146,21 @@ public sealed partial class MainForm : Form
 
         _stopAll.SetBounds(_header.Width - pad - stopW, pad, stopW, h);
         _masterSlider.SetBounds(_stopAll.Left - pad * 2 - sliderW, pad, sliderW, h);
-        _brand.SetBounds(pad, pad, Math.Max(10, _masterSlider.Left - 2 * pad), h);
+
+        int right = _masterSlider.Left - pad; // limite droite de la zone de gauche (logo / nom / badge Live)
+        if (_liveBadge.Visible)
+        {
+            int badgeW = S(130);
+            _liveBadge.SetBounds(right - badgeW, pad, badgeW, h);
+            right = _liveBadge.Left - pad;
+        }
+        int leftW = Math.Max(10, right - pad);
+        _brand.SetBounds(pad, pad, leftW, h);
+        if (_logoBox.Image is { Height: > 0 } logo)
+        {
+            int logoW = Math.Min((int)(h * (double)logo.Width / logo.Height), leftW);
+            _logoBox.SetBounds(pad, pad, Math.Max(10, logoW), h);
+        }
     }
 
     private void BuildBanner()
