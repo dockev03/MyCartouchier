@@ -1,0 +1,13 @@
+bin/
+obj/
+publish/
+.vs/
+*.user
+*.suo
+# Fichiers d'exécution (mode portable) si l'appli est lancée depuis le dépôt
+config.json
+config.json.bak
+config.json.tmp
+config.json.corrupt
+cartouchier.log
+cartouchier.log.old
