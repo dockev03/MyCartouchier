@@ -11,7 +11,9 @@ public sealed partial class MainForm : Form
 
     private readonly AppConfig _config;
     private readonly ConfigStore _store;
-    private readonly AudioEngine _engine = new();
+    private readonly AudioEngine _engine = new();   // sortie On Air
+    private readonly AudioEngine _pfl = new();      // sortie Pré-écoute
+    private readonly HashSet<Cart> _pflArmed = new(); // cases PFL cochées (non sauvegardé, volontairement)
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = TimerMs };
 
     private readonly Panel _header = new();
@@ -59,6 +61,7 @@ public sealed partial class MainForm : Form
         {
             button.Activated += OnCartActivated;
             button.FileDropped += OnFileDropped;
+            button.PflToggled += OnPflToggled;
         }
         _banner.Click += (_, _) => ShowOutputPopup();
 
@@ -73,6 +76,8 @@ public sealed partial class MainForm : Form
 
         _engine.OutputLost += OnOutputLost;
         _engine.PlaybackFailed += OnPlaybackFailed;
+        _pfl.OutputLost += reason => { Logger.Error($"Sortie pré-écoute perdue : {reason}"); ShowMessage("Sortie pré-écoute perdue : choisissez-la à nouveau (menu Sortie pré-écoute)."); };
+        _pfl.PlaybackFailed += OnPlaybackFailed;
         _masterSlider.Value = _config.MasterVolume;
         _engine.MasterVolume = _config.MasterVolume;
 
@@ -190,6 +195,7 @@ public sealed partial class MainForm : Form
         _pageIndex = index;
         foreach (var cart in CurrentPage.Carts) UpdateMissing(cart);
         _grid.Bind(CurrentPage);
+        SyncPflFlags();
         _tabs.SelectedIndex = index;
     }
 
@@ -220,9 +226,9 @@ public sealed partial class MainForm : Form
     /// <summary>Clic / raccourci : lecture depuis le début, ou arrêt de CETTE cartouche si elle joue déjà.</summary>
     private void ToggleCart(Cart cart)
     {
-        if (_engine.IsPlaying(cart))
+        if (_engine.IsPlaying(cart) || _pfl.IsPlaying(cart))
         {
-            _engine.Stop(cart);
+            StopCart(cart);
             return;
         }
 
@@ -234,7 +240,14 @@ public sealed partial class MainForm : Form
             return;
         }
 
-        string? error = _engine.Play(cart, AppPaths.Resolve(cart.FilePath!));
+        bool toPfl = _pflArmed.Contains(cart);
+        if (toPfl && !_pfl.OutputAvailable)
+        {
+            ShowMessage("Pré-écoute : aucune sortie configurée (menu Sortie pré-écoute).");
+            return;
+        }
+        var engine = toPfl ? _pfl : _engine;
+        string? error = engine.Play(cart, AppPaths.Resolve(cart.FilePath!));
         if (error is not null)
         {
             ShowMessage(error);
@@ -242,14 +255,37 @@ public sealed partial class MainForm : Form
         }
 
         // la durée mémorisée peut être périmée si le fichier a été remplacé : on la corrige
-        if (_engine.TryGetProgress(cart, out var p) && Math.Abs(p.Total.TotalSeconds - cart.DurationSeconds) > 0.5)
+        if (engine.TryGetProgress(cart, out var p) && Math.Abs(p.Total.TotalSeconds - cart.DurationSeconds) > 0.5)
         {
             cart.DurationSeconds = p.Total.TotalSeconds;
             SaveConfig();
         }
     }
 
-    private void StopAllCarts() => _engine.StopAll();
+    private void StopAllCarts()
+    {
+        _engine.StopAll();
+        _pfl.StopAll();
+    }
+
+    private void StopCart(Cart cart)
+    {
+        _engine.Stop(cart);
+        _pfl.Stop(cart);
+    }
+
+    private void OnPflToggled(CartButton button)
+    {
+        var cart = button.Cart;
+        if (cart is null || cart.IsEmpty) return;
+        if (!_pflArmed.Add(cart)) _pflArmed.Remove(cart);
+        button.PflArmed = _pflArmed.Contains(cart);
+    }
+
+    private void SyncPflFlags()
+    {
+        foreach (var b in _grid.Buttons) b.PflArmed = b.Cart is not null && _pflArmed.Contains(b.Cart);
+    }
 
     private void RefreshButton(Cart cart)
     {
@@ -305,11 +341,14 @@ public sealed partial class MainForm : Form
         try
         {
             _engine.Poll();
+            _pfl.Poll();
             foreach (var b in _grid.Buttons)
             {
                 var cart = b.Cart;
                 if (cart is not null && _engine.TryGetProgress(cart, out var p))
                     b.SetPlayback(true, p.Fraction, p.Remaining);
+                else if (cart is not null && _pfl.TryGetProgress(cart, out var q))
+                    b.SetPlayback(true, q.Fraction, q.Remaining, onPfl: true);
                 else
                     b.SetPlayback(false, 0, TimeSpan.Zero);
             }
@@ -327,6 +366,8 @@ public sealed partial class MainForm : Form
     {
         base.OnShown(e);
         OpenAudioOutput(_config.OutputDeviceId);
+        if (_config.PflDeviceId is not null && !_pfl.OpenOutput(_config.PflDeviceId, allowDefaultFallback: false).Ok)
+            ShowMessage("La sortie pré-écoute mémorisée est absente : choisissez-la dans le menu Sortie pré-écoute.");
     }
 
     /// <summary>Ouvre la sortie audio (celle mémorisée, sinon la sortie par défaut) et signale tout problème dans le bandeau.</summary>
@@ -354,7 +395,7 @@ public sealed partial class MainForm : Form
         // Ne jamais bloquer l'arrêt de Windows
         if (e.CloseReason is CloseReason.WindowsShutDown or CloseReason.TaskManagerClosing) return;
 
-        int playing = _engine.PlayingCount;
+        int playing = _engine.PlayingCount + _pfl.PlayingCount;
         if (playing == 0 && !_live) return;
 
         string text = playing > 0
@@ -369,6 +410,7 @@ public sealed partial class MainForm : Form
     {
         _timer.Stop();
         _engine.Dispose();
+        _pfl.Dispose();
         foreach (var image in _menuImages) image.Dispose();
         base.OnFormClosed(e);
     }

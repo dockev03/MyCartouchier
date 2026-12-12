@@ -29,7 +29,7 @@ public sealed partial class MainForm
         DarkMenu.Style(_menu);
         _menu.Dock = DockStyle.Top;
 
-        var audio = DarkMenu.Item("Sortie audio");
+        var audio = DarkMenu.Item("Sortie On Air");
         audio.DropDownItems.Add(DarkMenu.Item("...")); // l'ouverture déclenche le remplissage réel
         audio.DropDownOpening += (_, _) => PopulateOutputMenu(audio.DropDownItems);
 
@@ -39,7 +39,12 @@ public sealed partial class MainForm
         options.DropDownItems.Add(_optionCopyToSounds);
         options.DropDownOpening += (_, _) => _optionCopyToSounds.Checked = _config.CopyToSounds;
 
+        var pflMenu = DarkMenu.Item("Sortie pré-écoute");
+        pflMenu.DropDownItems.Add(DarkMenu.Item("..."));
+        pflMenu.DropDownOpening += (_, _) => PopulatePflMenu(pflMenu.DropDownItems);
+
         _menu.Items.Add(audio);
+        _menu.Items.Add(pflMenu);
         _menu.Items.Add(options);
         BuildExtraMenus(_menu, options);
 
@@ -130,6 +135,51 @@ public sealed partial class MainForm
             var item = DarkMenu.Item(d.Name, (_, _) => ChooseOutput(id));
             item.Checked = id == current;
             items.Add(item);
+        }
+    }
+
+    private void PopulatePflMenu(ToolStripItemCollection items)
+    {
+        items.Clear();
+        var none = DarkMenu.Item("Aucune (pré-écoute désactivée)", (_, _) => ChoosePflOutput(null));
+        none.Checked = _config.PflDeviceId is null;
+        items.Add(none);
+        items.Add(DarkMenu.Separator());
+        foreach (var d in _pfl.GetDevices())
+        {
+            string id = d.Id;
+            var item = DarkMenu.Item(d.Name, (_, _) => ChoosePflOutput(id));
+            item.Checked = id == _config.PflDeviceId;
+            items.Add(item);
+        }
+    }
+
+    private void ChoosePflOutput(string? deviceId)
+    {
+        try
+        {
+            if (deviceId is null)
+            {
+                _pfl.CloseOutputDevice();
+            }
+            else
+            {
+                var r = _pfl.OpenOutput(deviceId, allowDefaultFallback: false);
+                if (!r.Ok)
+                {
+                    ShowMessage($"Sortie pré-écoute impossible : {r.Error}");
+                    return;
+                }
+                if (deviceId == _engine.CurrentDeviceId)
+                    ShowMessage("Attention : la pré-écoute utilise la même sortie que l'On Air.");
+            }
+            _config.PflDeviceId = deviceId;
+            SaveConfig();
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("Changement de sortie pré-écoute", ex);
+            ShowMessage($"Sortie pré-écoute impossible : {ex.Message}");
         }
     }
 

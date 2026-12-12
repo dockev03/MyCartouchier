@@ -98,7 +98,7 @@ public sealed class AudioEngine : IDisposable
     /// (Ré)ouvre la sortie. Arrête toutes les cartouches. Essaie le périphérique demandé,
     /// puis la sortie par défaut de Windows. Ne lève jamais d'exception.
     /// </summary>
-    public OpenOutputResult OpenOutput(string? preferredDeviceId)
+    public OpenOutputResult OpenOutput(string? preferredDeviceId, bool allowDefaultFallback = true)
     {
         StopAll();
         CloseOutput();
@@ -108,7 +108,13 @@ public sealed class AudioEngine : IDisposable
         {
             if (TryOpen(preferredDeviceId, out _))
                 return new OpenOutputResult(true, preferredDeviceId, false, null);
+            if (!allowDefaultFallback)
+                return new OpenOutputResult(false, null, false, "Périphérique audio indisponible.");
             Logger.Info("Périphérique audio demandé indisponible, retour sur la sortie par défaut");
+        }
+        else if (!allowDefaultFallback)
+        {
+            return new OpenOutputResult(false, null, false, "Aucune sortie configurée.");
         }
 
         if (TryOpen(null, out var error))
@@ -280,6 +286,13 @@ public sealed class AudioEngine : IDisposable
         using var reader = new AudioFileReader(path);
         if (reader.Length <= 0) throw new InvalidDataException("Fichier audio vide.");
         return reader.TotalTime;
+    }
+
+    /// <summary>Arrête les cartouches et ferme la sortie (le moteur reste utilisable avec OpenOutput).</summary>
+    public void CloseOutputDevice()
+    {
+        StopAll();
+        CloseOutput();
     }
 
     public void Dispose()

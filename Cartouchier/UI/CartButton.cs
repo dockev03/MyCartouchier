@@ -21,7 +21,8 @@ public sealed class CartButton : Control
     private bool _hover, _dropHover;
 
     // état de lecture affiché
-    private bool _playing, _blink;
+    private bool _playing, _blink, _playingPfl;
+    private bool _pflArmed;
     private double _fraction;
     private int _remainingSeconds, _barPixels;
 
@@ -46,6 +47,25 @@ public sealed class CartButton : Control
 
     /// <summary>Fichier déposé sur le bouton (glisser-déposer).</summary>
     public event Action<CartButton, string>? FileDropped;
+
+    /// <summary>Case PFL cochée : le prochain déclenchement joue sur la sortie pré-écoute.</summary>
+    public event Action<CartButton>? PflToggled;
+
+    public bool PflArmed
+    {
+        get => _pflArmed;
+        set { if (_pflArmed == value) return; _pflArmed = value; Invalidate(); }
+    }
+
+    private Rectangle PflRect
+    {
+        get
+        {
+            int bh = (int)Math.Max(Height * 0.15f, 18), bw = (int)Math.Max(Height * 0.42f, 44);
+            int pad = (int)Math.Max(5f, Height * 0.05f);
+            return new Rectangle(Width - pad - bw, pad, bw, bh);
+        }
+    }
 
     public int Index { get; set; }
     public string ShortcutLabel { get; set; } = "";
@@ -76,16 +96,17 @@ public sealed class CartButton : Control
         Invalidate();
     }
 
-    public void SetPlayback(bool playing, double fraction, TimeSpan remaining)
+    public void SetPlayback(bool playing, double fraction, TimeSpan remaining, bool onPfl = false)
     {
         double rs = Math.Max(0, remaining.TotalSeconds);
         bool blink = playing && rs <= BlinkSeconds && ((int)(rs * 2) & 1) == 1;
         int seconds = (int)Math.Ceiling(rs);
         int bar = playing ? (int)(Math.Clamp(fraction, 0, 1) * Math.Max(1, Width)) : 0;
 
-        if (playing == _playing && blink == _blink && seconds == _remainingSeconds && bar == _barPixels) return;
+        if (playing == _playing && onPfl == _playingPfl && blink == _blink && seconds == _remainingSeconds && bar == _barPixels) return;
 
         _playing = playing;
+        _playingPfl = playing && onPfl;
         _blink = blink;
         _fraction = Math.Clamp(fraction, 0, 1);
         _remainingSeconds = seconds;
@@ -98,7 +119,9 @@ public sealed class CartButton : Control
     protected override void OnMouseDown(MouseEventArgs e)
     {
         base.OnMouseDown(e);
-        if (e.Button == MouseButtons.Left) Activated?.Invoke(this);
+        if (e.Button != MouseButtons.Left) return;
+        if (_cart is { IsEmpty: false } && PflRect.Contains(e.Location)) PflToggled?.Invoke(this);
+        else Activated?.Invoke(this);
     }
 
     protected override void OnMouseEnter(EventArgs e) { _hover = true; Invalidate(); base.OnMouseEnter(e); }
@@ -181,7 +204,7 @@ public sealed class CartButton : Control
             }
             else if (_playing)
             {
-                using var pen = new Pen(Color.White, 3f);
+                using var pen = new Pen(_playingPfl ? Color.Cyan : Color.White, 3f);
                 g.DrawPath(pen, path);
             }
             else if (empty)
@@ -207,6 +230,14 @@ public sealed class CartButton : Control
         using (var badgeBrush = new SolidBrush(Color.FromArgb(empty ? 70 : 110, 0, 0, 0)))
             g.FillPath(badgeBrush, badgePath);
         TextRenderer.DrawText(g, ShortcutLabel, _badgeFont, badge, empty ? Theme.Muted : Color.White, LineFlags);
+
+        if (!empty)
+        {
+            var pfl = PflRect;
+            using var pflPath = Theme.RoundedRect(pfl, pfl.Height * 0.3f);
+            using (var pflBrush = new SolidBrush(_pflArmed ? Color.Cyan : Color.FromArgb(110, 0, 0, 0))) g.FillPath(pflBrush, pflPath);
+            TextRenderer.DrawText(g, "PFL", _badgeFont, pfl, _pflArmed ? Color.Black : Color.White, LineFlags);
+        }
 
         if (empty)
         {

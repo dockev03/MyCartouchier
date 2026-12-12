@@ -59,6 +59,16 @@ cartouchier.log      journal des erreurs (utile en cas de problème)
 - Si la carte son disparaît (USB débranchée) : bandeau **rouge** en haut, l'application ne plante pas. Rebranchez
   la carte puis **cliquez sur le bandeau** (ou menu Sortie audio) pour re-sélectionner une sortie.
 
+### Pré-écoute (PFL)
+- Menu **Sortie pré-écoute** : choisir le périphérique d'écoute (casque, 2e carte son). **Aucune** = pré-écoute
+  désactivée. Il n'y a volontairement **pas de repli sur la sortie par défaut** : une écoute ne doit jamais partir à
+  l'antenne par erreur. Le menu **Sortie On Air** règle la sortie d'antenne.
+- Chaque cartouche remplie a une case **PFL** (en haut à droite). Cochée (cyan) : le clic / la touche joue la
+  cartouche **uniquement sur la pré-écoute** (bordure cyan en lecture). Décochée : lecture On Air.
+- La case est utilisable aussi en mode Live. Elle n'est **pas mémorisée** : au redémarrage, tout est décoché.
+- Le volume de la cartouche s'applique aux deux sorties ; le volume général ne concerne que l'On Air.
+  STOP TOUT / Échap coupent aussi la pré-écoute.
+
 ### Raccourcis clavier
 
 Les raccourcis fonctionnent quel que soit l'élément sélectionné à l'écran.

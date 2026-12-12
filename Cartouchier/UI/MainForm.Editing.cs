@@ -69,7 +69,7 @@ public sealed partial class MainForm
         var chosen = Dialogs.AskVolume(this, "Volume de la cartouche", cart.Volume, v =>
         {
             cart.Volume = v;
-            _engine.SetCartVolume(cart, v); // aperçu en direct si la cartouche joue
+            _engine.SetCartVolume(cart, v); _pfl.SetCartVolume(cart, v); // aperçu en direct si la cartouche joue
         });
         if (chosen is not null) SaveConfig();
     }
@@ -78,7 +78,7 @@ public sealed partial class MainForm
     {
         var cart = MenuCart;
         if (cart is null || cart.IsEmpty) return;
-        _engine.Stop(cart);
+        StopCart(cart);
         cart.Clear();
         RefreshButton(cart);
         SaveConfig();
@@ -149,7 +149,7 @@ public sealed partial class MainForm
                 }
             }
 
-            _engine.Stop(cart);
+            StopCart(cart);
             cart.FilePath = AppPaths.ToStored(finalPath);
             cart.Title = Path.GetFileNameWithoutExtension(sourcePath);
             cart.DurationSeconds = duration.TotalSeconds;
@@ -232,7 +232,7 @@ public sealed partial class MainForm
             "Supprimer la page", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
         if (answer != DialogResult.Yes) return;
 
-        foreach (var cart in page.Carts) _engine.Stop(cart);
+        foreach (var cart in page.Carts) StopCart(cart);
         _config.Pages.RemoveAt(index);
 
         int target = _pageIndex;

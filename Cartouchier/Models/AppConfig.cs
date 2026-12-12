@@ -13,6 +13,9 @@ public sealed class AppConfig
     /// <summary>ID du périphérique WASAPI choisi ; null = sortie par défaut.</summary>
     public string? OutputDeviceId { get; set; }
 
+    /// <summary>ID du périphérique de pré-écoute (PFL) ; null = aucune (jamais de repli sur la sortie par défaut).</summary>
+    public string? PflDeviceId { get; set; }
+
     /// <summary>Option « Copier le fichier dans Sons » à l'assignation (cochée par défaut).</summary>
     public bool CopyToSounds { get; set; } = true;
 
@@ -30,6 +33,7 @@ public sealed class AppConfig
     {
         MasterVolume = Math.Clamp(MasterVolume, 0, 100);
         if (string.IsNullOrWhiteSpace(OutputDeviceId)) OutputDeviceId = null;
+        if (string.IsNullOrWhiteSpace(PflDeviceId)) PflDeviceId = null;
         Pages ??= new List<Page>();
         Pages.RemoveAll(p => p is null);
         if (Pages.Count == 0)
