@@ -141,6 +141,19 @@ public sealed class CartButton : Control
 
     protected override void OnPaint(PaintEventArgs e)
     {
+        try
+        {
+            PaintCore(e);
+        }
+        catch (Exception ex)
+        {
+            // Une erreur de dessin ne doit jamais remonter (le dessin est rejoué à chaque tick).
+            Services.Logger.ErrorOnce("paint-CartButton", "Erreur de dessin (CartButton)", ex);
+        }
+    }
+
+    private void PaintCore(PaintEventArgs e)
+    {
         var g = e.Graphics;
         g.Clear(Parent?.BackColor ?? Theme.Back);
         if (Width < 12 || Height < 12) return;

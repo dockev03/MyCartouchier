@@ -13,6 +13,18 @@ public static class Logger
     public static void Error(string message, Exception? ex = null)
         => Write("ERREUR", ex is null ? message : $"{message}{Environment.NewLine}{ex}");
 
+    private static readonly HashSet<string> Seen = new();
+
+    /// <summary>Journalise une erreur répétitive (ex. dessin à 20 Hz) une seule fois par clé.</summary>
+    public static void ErrorOnce(string key, string message, Exception? ex = null)
+    {
+        lock (Gate)
+        {
+            if (!Seen.Add(key)) return;
+        }
+        Error(message, ex);
+    }
+
     private static void Write(string level, string message)
     {
         try

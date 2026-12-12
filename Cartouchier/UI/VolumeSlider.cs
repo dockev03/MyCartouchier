@@ -81,6 +81,19 @@ public sealed class VolumeSlider : Control
 
     protected override void OnPaint(PaintEventArgs e)
     {
+        try
+        {
+            PaintCore(e);
+        }
+        catch (Exception ex)
+        {
+            // Une erreur de dessin ne doit jamais remonter (le dessin est rejoué à chaque tick).
+            Services.Logger.ErrorOnce("paint-VolumeSlider", "Erreur de dessin (VolumeSlider)", ex);
+        }
+    }
+
+    private void PaintCore(PaintEventArgs e)
+    {
         var g = e.Graphics;
         g.Clear(Parent?.BackColor ?? Theme.Panel);
         if (Width < 40 || Height < 20) return;

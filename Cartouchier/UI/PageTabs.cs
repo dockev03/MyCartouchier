@@ -113,6 +113,19 @@ public sealed class PageTabs : Control
 
     protected override void OnPaint(PaintEventArgs e)
     {
+        try
+        {
+            PaintCore(e);
+        }
+        catch (Exception ex)
+        {
+            // Une erreur de dessin ne doit jamais remonter (le dessin est rejoué à chaque tick).
+            Services.Logger.ErrorOnce("paint-PageTabs", "Erreur de dessin (PageTabs)", ex);
+        }
+    }
+
+    private void PaintCore(PaintEventArgs e)
+    {
         var g = e.Graphics;
         g.Clear(Parent?.BackColor ?? Theme.Back);
         if (_font is null) ComputeLayout();

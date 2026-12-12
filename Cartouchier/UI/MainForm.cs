@@ -40,7 +40,9 @@ public sealed partial class MainForm : Form
         DoubleBuffered = true;
         StartPosition = FormStartPosition.CenterScreen;
         MinimumSize = new Size(900, 600);
-        ClientSize = new Size(1280, 800);
+        var area = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1280, 800);
+        ClientSize = new Size(Math.Min(1280, area.Width - 40), Math.Min(800, area.Height - 80));
+        WindowState = FormWindowState.Maximized; // PC portable : on démarre en grand
 
         BuildHeader();
         BuildBanner();
@@ -343,6 +345,24 @@ public sealed partial class MainForm : Form
                 ShowMessage("La sortie audio mémorisée est absente : sortie par défaut de Windows utilisée.");
         }
         UpdateBanner();
+    }
+
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        base.OnFormClosing(e);
+        if (e.Cancel) return;
+        // Ne jamais bloquer l'arrêt de Windows
+        if (e.CloseReason is CloseReason.WindowsShutDown or CloseReason.TaskManagerClosing) return;
+
+        int playing = _engine.PlayingCount;
+        if (playing == 0 && !_live) return;
+
+        string text = playing > 0
+            ? $"{playing} cartouche(s) en cours de lecture.\n\nQuitter quand même ?"
+            : "Le mode Live est actif.\n\nQuitter l'application ?";
+        var answer = MessageBox.Show(this, text, "Quitter le cartouchier",
+            MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+        if (answer != DialogResult.Yes) e.Cancel = true;
     }
 
     protected override void OnFormClosed(FormClosedEventArgs e)
