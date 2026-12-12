@@ -47,15 +47,24 @@ public sealed partial class MainForm : Form
         _tabs.Dock = DockStyle.Top;
         _tabs.BackColor = Theme.Back;
         _tabs.PageSelected += SelectPage;
+        _tabs.PageMenuRequested += OnPageMenuRequested;
+        _tabs.AddRequested += AddPage;
 
         _grid.Dock = DockStyle.Fill;
-        foreach (var button in _grid.Buttons) button.Activated += OnCartActivated;
+        foreach (var button in _grid.Buttons)
+        {
+            button.Activated += OnCartActivated;
+            button.FileDropped += OnFileDropped;
+        }
+        _banner.Click += (_, _) => ShowOutputPopup();
 
         // L'ordre d'ajout compte pour le docking : le contrôle Fill d'abord, puis les barres du bas vers le haut.
         Controls.Add(_grid);
         Controls.Add(_tabs);
         Controls.Add(_banner);
         Controls.Add(_header);
+        BuildMenus();
+        Controls.Add(_menu);
 
         _engine.OutputLost += OnOutputLost;
         _engine.PlaybackFailed += OnPlaybackFailed;
@@ -64,6 +73,7 @@ public sealed partial class MainForm : Form
 
         RefreshTabs();
         SelectPage(0);
+        ApplyEditMode();
 
         _timer.Tick += OnTick;
         _timer.Start();
@@ -308,6 +318,7 @@ public sealed partial class MainForm : Form
     {
         _timer.Stop();
         _engine.Dispose();
+        foreach (var image in _menuImages) image.Dispose();
         base.OnFormClosed(e);
     }
 

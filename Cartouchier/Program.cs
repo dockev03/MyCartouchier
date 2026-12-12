@@ -9,6 +9,7 @@ internal static class Program
     private static void Main()
     {
         ApplicationConfiguration.Initialize();
+        DarkMenu.Install();
 
         var store = new ConfigStore();
         var config = store.Load();
